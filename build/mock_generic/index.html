@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ChatGPT Mock</title>
+<style>
+body{font-family:Segoe UI,Microsoft YaHei;background:#f7f7fb;margin:0;padding:20px}
+#messages{max-width:760px;margin:0 auto 160px}
+.msg{margin:10px 0;padding:10px 14px;border-radius:10px;white-space:pre-wrap}
+[data-message-author-role="user"]{background:#dbeafe}
+[data-message-author-role="assistant"]{background:#fff;border:1px solid #e5e7eb}
+#composer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:14px;display:flex;gap:10px;justify-content:center;align-items:flex-end}
+.ProseMirror{width:620px;min-height:52px;max-height:160px;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:14px;outline:none;overflow:auto}
+button{border:none;border-radius:10px;background:#10a37f;color:#fff;width:40px;height:40px;cursor:pointer;font-size:16px}
+button[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="messages"></div>
+<div id="composer">
+  <div id="prompt-textarea" class="ProseMirror" contenteditable="true" role="textbox" data-placeholder="给 ChatGPT Mock 发送消息"></div>
+  <button data-testid="send-button" aria-label="Send prompt">↑</button>
+  <button data-testid="stop-button" aria-label="Stop streaming" hidden>■</button>
+</div>
+<input type="file" id="fileInput" multiple style="display:none">
+<script>
+var ta = document.getElementById('prompt-textarea');
+var box = document.getElementById('messages');
+var sendBtn = document.querySelector('[data-testid="send-button"]');
+var stopBtn = document.querySelector('[data-testid="stop-button"]');
+var busy = false, timer = null;
+
+function makeReply(text) {
+  if (text.indexOf('现在开始根据这提示词') === 0) {
+    return '好的，我先执行一条 PowerShell 命令确认环境。\n```EAgent\n# EAgent_ps_识别头_完全保留本行注释\n# 操作：测试输出\nWrite-Output \'MOCK_OK\'\n# EAgent_ps_识别尾_完全保留本行注释\n```';
+  }
+  if (text.trim() === 'MOCK_OK') {
+    return '✅ 任务完成：PowerShell 返回 `MOCK_OK`。\n\n- 通用原生引擎正常\n- 按钮发送 + contenteditable 正常\n\n```powershell\nWrite-Output \'MOCK_OK\'\n```';
+  }
+  if (text.indexOf('停下') >= 0) return '好的，已停止操作，等待你的进一步指示。';
+  return '收到消息：' + text.slice(0, 40) + '\n\n（Generic Mock 回复）';
+}
+
+function finish() {
+  clearInterval(timer); timer = null; busy = false;
+  sendBtn.hidden = false; stopBtn.hidden = true;
+}
+
+function send() {
+  var text = (ta.innerText || ta.textContent || '').replace(/[\u200b\u200c\u200d]/g, '');
+  if (!text.trim() || busy) return;
+  busy = true;
+  ta.innerText = '';
+  sendBtn.hidden = true; stopBtn.hidden = false;
+  var u = document.createElement('div');
+  u.setAttribute('data-message-author-role', 'user');
+  u.className = 'msg';
+  u.textContent = text;
+  box.appendChild(u);
+  var a = document.createElement('div');
+  a.setAttribute('data-message-author-role', 'assistant');
+  a.className = 'msg';
+  var md = document.createElement('div');
+  md.className = 'markdown';
+  a.appendChild(md);
+  box.appendChild(a);
+  var reply = makeReply(text), i = 0;
+  timer = setInterval(function () {
+    i += 3;
+    md.textContent = reply.slice(0, i);
+    window.scrollTo(0, document.body.scrollHeight);
+    if (i >= reply.length) { md.textContent = reply; finish(); }
+  }, 30);
+}
+
+// Enter must NOT send (only the send button does) — verifies send_mode="auto".
+ta.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && !e.shiftKey) e.preventDefault();
+});
+sendBtn.addEventListener('click', send);
+stopBtn.addEventListener('click', finish);
+</script>
+</body>
+</html>

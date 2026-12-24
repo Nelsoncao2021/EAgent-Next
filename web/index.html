@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EAgent Next</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="dark">
+<div id="app">
+  <!-- ============================ Sidebar ============================ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 512 512" width="30" height="30"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><rect x="16" y="16" width="480" height="480" rx="110" fill="url(#lg)"/><polygon points="300,70 150,290 245,290 200,442 372,215 272,215 330,70" fill="#fff"/></svg>
+      </div>
+      <div class="brand-text"><b>EAgent</b><span>Next</span></div>
+      <span class="ver-badge" id="verBadge">v2.0</span>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-page="chat">
+        <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg><span>对话</span>
+      </button>
+      <button class="nav-item" data-page="history">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 7v5l3 2"/></svg><span>历史记录</span><em class="nav-badge" id="historyBadge">0</em>
+      </button>
+      <button class="nav-item" data-page="skills">
+        <svg viewBox="0 0 24 24"><path d="M12 2l2.4 5.2L20 8l-4 3.9.9 5.6L12 15l-4.9 2.5L8 12 4 8l5.6-.8z"/></svg><span>技能包</span><em class="nav-badge" id="skillsBadge">0</em>
+      </button>
+      <button class="nav-item" data-page="market">
+        <svg viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg><span>插件市场</span>
+      </button>
+      <button class="nav-item" data-page="changes">
+        <svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l3-4 3 2 4-6"/></svg><span>文件变更</span><i class="dot-alert hidden" id="diffDot"></i>
+      </button>
+      <button class="nav-item" data-page="logs">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg><span>运行日志</span>
+      </button>
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>设置</span>
+      </button>
+    </nav>
+
+    <div class="side-spacer"></div>
+
+    <div class="side-block">
+      <div class="side-label">运行引擎</div>
+      <div class="segmented" id="engineSeg">
+        <button data-engine="web" class="active">网页版 <small>免费</small></button>
+        <button data-engine="api">API <small>计费</small></button>
+      </div>
+      <div class="platform-row" id="platformRow">
+        <span class="side-label" style="margin:0">平台</span>
+        <select id="platformSelect" class="mini-select"><!-- rendered from sites --></select>
+      </div>
+    </div>
+
+    <div class="side-status" id="statusCard" title="点击重新检测连接">
+      <span class="status-dot" id="statusDot"></span>
+      <div class="status-text">
+        <b id="statusTitle">检测中…</b>
+        <span id="statusSub">浏览器调试端口</span>
+      </div>
+      <svg class="refresh-ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg>
+    </div>
+
+    <div class="side-foot">
+      <span id="adminChip" class="admin-chip">普通权限</span>
+      <span>EAgent Next</span>
+    </div>
+  </aside>
+
+  <!-- ============================ Main ============================ -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 id="pageTitle">对话</h1>
+        <span class="topbar-sub" id="pageSub"></span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn ghost" id="btnWorkdir" title="选择工作目录">
+          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span id="workdirLabel">选择工作目录</span>
+        </button>
+        <button class="btn ghost" id="btnDock" title="让本窗口与浏览器左右并排">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span>并排</span>
+        </button>
+        <button class="btn ghost" id="btnBrowser" title="打开 / 聚焦调试浏览器">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>浏览器</span>
+        </button>
+        <button class="btn primary-soft" id="btnNewChat" title="回到起始页并清空当前上下文">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新对话</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ---------------------------- Chat ---------------------------- -->
+    <section class="page active" id="page-chat">
+      <div class="chat-wrap">
+        <div class="chat-scroll" id="chatScroll">
+          <div id="onboarding" class="onboarding">
+            <div class="hero">
+              <div class="hero-badge">0 Token · 本地执行 · CDP 驱动</div>
+              <h2>让网页版 AI<br><span class="grad-text">直接操控你的电脑</span></h2>
+              <p>通过 Edge 调试协议驱动 DeepSeek / ChatGPT / Claude / Gemini / 豆包 / 元宝等网页聊天模型，自动执行 PowerShell、截图、键鼠模拟、文件上传等工具调用。无需 API Key，不经过第三方中转。</p>
+            </div>
+            <div class="steps">
+              <div class="step-card" data-step="1">
+                <div class="step-no">1</div>
+                <div class="step-body">
+                  <b>选择工作目录</b>
+                  <span>AI 将在该目录内读写文件，并以此为基线生成变更报告。</span>
+                  <button class="btn small primary-soft" id="obChooseDir">选择目录</button>
+                  <div class="step-path" id="obWorkdir">尚未选择</div>
+                </div>
+              </div>
+              <div class="step-card" data-step="2">
+                <div class="step-no">2</div>
+                <div class="step-body">
+                  <b>启动浏览器并登录</b>
+                  <span>自动打开独立调试窗口（独立配置目录），请在该窗口内登录账号。</span>
+                  <div class="row gap8">
+                    <button class="btn small primary-soft" id="obLaunch">启动浏览器</button>
+                    <button class="btn small ghost" id="obCheck">检测状态</button>
+                  </div>
+                  <div class="step-path" id="obDiag">未检测</div>
+                </div>
+              </div>
+              <div class="step-card" data-step="3">
+                <div class="step-no">3</div>
+                <div class="step-body">
+                  <b>开始对话</b>
+                  <span>上传内置角色提示词，之后在下方输入框发送消息即可。</span>
+                  <div class="row gap8">
+                    <button class="btn small primary" id="obStartNew" disabled>开始新对话</button>
+                    <button class="btn small ghost" id="obStartContinue" disabled title="临时目录已清空，继续上一段对话">继续上次对话</button>
+                  </div>
+                  <div class="step-path" id="obStartHint">完成前两步后即可开始</div>
+                </div>
+              </div>
+            </div>
+            <div class="feature-grid">
+              <div class="feat"><i>⚡</i><b>原生 CDP 直连</b><span>常驻 WebSocket 连接，回复实时流式呈现，不再每步启动脚本。</span></div>
+              <div class="feat"><i>🛡</i><b>命令逐条审批</b><span>AI 生成的 PowerShell 先审后跑，也可一键切换自动执行。</span></div>
+              <div class="feat"><i>🧩</i><b>26 个内置技能</b><span>开箱即用的技能包，AI 会自动检索并按需调用。</span></div>
+              <div class="feat"><i>📊</i><b>变更可视化</b><span>每轮结束自动比对工作目录，生成 HTML 差异报告。</span></div>
+            </div>
+          </div>
+
+          <div id="messages" class="messages"></div>
+          <div id="chatEmpty" class="chat-empty hidden">
+            <div class="empty-ico">💬</div>
+            <b>还没有消息</b>
+            <span>点击右上角「新对话」开始，或直接在下方输入指令。</span>
+          </div>
+        </div>
+
+        <div class="composer-area">
+          <div class="delay-bar hidden" id="delayBar">
+            <div class="delay-fill" id="delayFill"></div>
+            <span class="delay-text">⏳ 随机延迟发送中，剩余 <b id="delaySec">0</b> 秒 · <button id="btnSkipDelay" class="link-btn">立即发送</button></span>
+          </div>
+          <div class="composer" id="composer">
+            <div class="attachments hidden" id="attachments"></div>
+            <textarea id="input" rows="1" spellcheck="false" placeholder="给 AI 发送消息…（Ctrl+Enter 发送，Enter 换行）"></textarea>
+            <div class="composer-tools">
+              <button class="tool-btn" id="btnAttach" title="添加附件（图片 / 文本 / 文档）">
+                <svg viewBox="0 0 24 24"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.5 3.5 0 0 1 5 5L10.5 19a2 2 0 0 1-3-3l8-8"/></svg>附件
+              </button>
+              <button class="tool-btn" id="btnDraft" title="便签 / 常用提示词">
+                <svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-4-7 4z"/></svg>便签
+              </button>
+              <label class="mini-check" title="勾选后 AI 生成的 PowerShell 将直接执行，不再询问">
+                <input type="checkbox" id="chkAutoExec"><span class="switch"></span>允许自动执行
+              </label>
+              <label class="mini-check" title="开启后按 Enter 直接发送">
+                <input type="checkbox" id="chkEnterSend"><span class="switch"></span>回车发送
+              </label>
+              <span class="flex-spacer"></span>
+              <span class="counter" id="composerCounter">0 轮 · 0 步</span>
+              <button class="btn primary send-btn" id="btnSend">
+                <span>发送</span><kbd id="sendKbd">Ctrl+Enter</kbd>
+              </button>
+              <button class="btn danger send-btn hidden" id="btnStop">
+                <span class="stop-square"></span><span>停止</span>
+              </button>
+            </div>
+          </div>
+          <div class="composer-foot">
+            <span id="activityText">空闲</span>
+            <span class="sep">·</span>
+            <span id="engineFoot">网页版 · DeepSeek</span>
+            <span class="flex-spacer"></span>
+            <span class="tip">⚠ AI 生成的命令会真实执行，请谨慎授权</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 便签抽屉 -->
+      <div class="drawer hidden" id="draftDrawer">
+        <div class="drawer-head">
+          <b>📝 便签</b>
+          <div class="row gap6">
+            <button class="btn tiny ghost" id="draftInsert">插入到输入框</button>
+            <button class="btn tiny ghost" id="draftClose">收起</button>
+          </div>
+        </div>
+        <textarea id="draftText" placeholder="自动保存的便签，可记录常用提示词…"></textarea>
+        <div class="drawer-foot" id="draftStatus">已自动保存</div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- History ---------------------------- -->
+    <section class="page" id="page-history">
+      <div class="split">
+        <div class="list-pane">
+          <div class="pane-toolbar">
+            <input type="search" id="historySearch" class="search" placeholder="搜索会话标题或内容…">
+            <button class="btn small ghost" id="historyRefresh">刷新</button>
+          </div>
+          <div class="session-list" id="sessionList"></div>
+        </div>
+        <div class="detail-pane" id="historyDetail">
+          <div class="placeholder-box"><div class="empty-ico">🗂</div><b>选择左侧会话查看完整记录</b><span>所有对话与工具执行都会自动保存到本地。</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- Skills ---------------------------- -->
+    <section class="page" id="page-skills">
+      <div class="page-inner">
+        <div class="page-head">
+          <div>
+            <h2>内置技能包 <span class="count-pill" id="skillCount">0</span></h2>
+            <p class="muted">解压到本地技能目录，AI 会先扫描目录树再按需读取 <code>SKILL.md</code>。你也可以把自己的技能文件夹放进去。</p>
+          </div>
+          <div class="row gap8">
+            <input type="search" id="skillSearch" class="search" placeholder="筛选技能…">
+            <button class="btn small ghost" id="skillOpenDir">打开目录</button>
+            <button class="btn small ghost" id="skillReload">重新解压内置技能</button>
+          </div>
+        </div>
+        <div class="skills-grid" id="skillsGrid"></div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- DSH Market ---------------------------- -->
+    <section class="page" id="page-market">
+      <div class="page-inner">
+        <div class="page-head">
+          <div>
+            <h2>DSH 插件市场 <span class="count-pill" id="marketCount">…</span></h2>
+            <p class="muted">对接 DeepSeek Harness 社区目录（awesome-dsh-plugin）。检测到本机 DSH 时可直接「装到 DSH」原生安装；含 <code>SKILL.md</code> 的插件也可装成 EAgent Next 技能立即生效。</p>
+          </div>
+          <div class="row gap8">
+            <button class="btn small ghost" id="marketRefresh">刷新目录</button>
+            <button class="btn small primary-soft" id="marketInstalledBtn">已安装</button>
+          </div>
+        </div>
+        <div class="market-dsh-bar" id="marketDshBar"></div>
+        <div class="market-bar">
+          <input type="search" id="marketSearch" class="search" placeholder="搜索插件名、包名、功能…">
+          <select id="marketCategory" class="mini-select"><option value="">全部分类</option></select>
+          <select id="marketSort" class="mini-select">
+            <option value="downloads">下载最多</option>
+            <option value="stars">Star 最多</option>
+            <option value="added">最近收录</option>
+            <option value="name">名称排序</option>
+          </select>
+          <span class="hint" id="marketMeta"></span>
+        </div>
+        <div class="market-grid" id="marketGrid"></div>
+        <div class="market-pager" id="marketPager"></div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- Changes ---------------------------- -->
+    <section class="page" id="page-changes">
+      <div class="page-inner">
+        <div class="page-head">
+          <div>
+            <h2>文件变更</h2>
+            <p class="muted">与本次会话开始时的基线快照比对，展示 AI 在你的工作目录里改了什么。</p>
+          </div>
+          <div class="row gap8">
+            <button class="btn small primary-soft" id="diffRefresh">刷新比对</button>
+            <button class="btn small ghost" id="diffReset" title="把当前目录状态设为新的比对基线">重置基线</button>
+            <button class="btn small primary" id="diffOpen">打开 HTML 报告</button>
+          </div>
+        </div>
+        <div class="diff-summary">
+          <div class="stat-card green"><b id="diffAddedN">0</b><span>新增文件</span></div>
+          <div class="stat-card red"><b id="diffRemovedN">0</b><span>删除文件</span></div>
+          <div class="stat-card amber"><b id="diffChangedN">0</b><span>修改文件</span></div>
+          <div class="stat-card blue"><b id="diffTotalN">0</b><span>变更总数</span></div>
+        </div>
+        <div class="diff-meta" id="diffMeta">尚未比对</div>
+        <div class="diff-columns">
+          <div class="diff-col"><h3 class="add-c">＋ 新增</h3><ul class="file-list" id="diffAddedList"></ul></div>
+          <div class="diff-col"><h3 class="del-c">－ 删除</h3><ul class="file-list" id="diffRemovedList"></ul></div>
+          <div class="diff-col"><h3 class="mod-c">✎ 修改</h3><ul class="file-list" id="diffChangedList"></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- Logs ---------------------------- -->
+    <section class="page" id="page-logs">
+      <div class="page-inner logs-wrap">
+        <div class="page-head">
+          <div>
+            <h2>运行日志</h2>
+            <p class="muted">实时输出，同时写入本地日志目录，方便排查问题。</p>
+          </div>
+          <div class="row gap8">
+            <div class="segmented small" id="logFilter">
+              <button data-level="all" class="active">全部</button>
+              <button data-level="info">信息</button>
+              <button data-level="warn">警告</button>
+              <button data-level="error">错误</button>
+            </div>
+            <button class="btn small ghost" id="logClear">清空</button>
+            <button class="btn small ghost" id="logOpenDir">打开日志目录</button>
+          </div>
+        </div>
+        <div class="log-view" id="logView"></div>
+      </div>
+    </section>
+
+    <!-- ---------------------------- Settings ---------------------------- -->
+    <section class="page" id="page-settings">
+      <div class="page-inner settings-inner">
+        <div class="settings-col">
+
+          <div class="card">
+            <div class="card-head"><h3>引擎模式</h3><span class="hint">网页版免费但依赖浏览器登录；API 模式更稳定按量计费</span></div>
+            <div class="engine-cards">
+              <label class="engine-card">
+                <input type="radio" name="engine" value="web">
+                <div class="ec-body"><b>🌐 网页版（免费）</b><span>通过 Edge/Chrome CDP 驱动网页版对话，无需 Token，支持 DeepSeek / ChatGPT / Claude / Gemini / 豆包 / Kimi / 元宝 / 智谱清言，也可自定义平台。</span></div>
+              </label>
+              <label class="engine-card">
+                <input type="radio" name="engine" value="api">
+                <div class="ec-body"><b>🔑 API（按量计费）</b><span>直接调用 OpenAI / Anthropic 兼容接口，支持流式思考与图片，稳定性最高。</span></div>
+              </label>
+            </div>
+            <div class="form-row" id="rowPlatform">
+              <label>网页平台</label>
+              <select id="setPlatform"><!-- rendered from sites --></select>
+            </div>
+          </div>
+
+          <div class="card" id="cardSites">
+            <div class="card-head"><h3>管理平台与选择器</h3><span class="hint">各网页平台页面结构不同，选择器失效时可在此调整或恢复默认</span></div>
+            <div class="site-list" id="siteList"></div>
+            <div class="row gap8 wrap" style="margin-top:12px">
+              <button class="btn small primary-soft" id="siteAddBtn">+ 添加自定义平台</button>
+              <span class="hint">自定义平台支持填写网址与 CSS 选择器，接入任意网页聊天模型</span>
+            </div>
+          </div>
+
+          <div class="card" id="cardApi">
+            <div class="card-head"><h3>API 配置</h3><span class="hint">Key 仅保存在本机配置文件中</span></div>
+            <div class="form-row">
+              <label>服务预设</label>
+              <div class="segmented small" id="apiPreset">
+                <button data-preset="deepseek">DeepSeek 官方</button>
+                <button data-preset="openai">OpenAI 兼容</button>
+                <button data-preset="anthropic">Anthropic 兼容</button>
+              </div>
+            </div>
+            <div class="form-row"><label>API Key</label><div class="input-wrap"><input type="password" id="apiKey" placeholder="sk-..." autocomplete="off"><button class="eye" id="apiKeyEye" title="显示/隐藏">👁</button></div></div>
+            <div class="form-row"><label>Base URL</label><input type="text" id="apiUrl" placeholder="https://api.deepseek.com"></div>
+            <div class="form-row"><label>模型名</label><input type="text" id="apiModel" placeholder="deepseek-flash" list="modelHints"><datalist id="modelHints"><option value="deepseek-flash"><option value="deepseek-v4-pro"><option value="deepseek-chat"><option value="deepseek-reasoner"><option value="gpt-4o-mini"><option value="claude-sonnet-4-20250514"></datalist></div>
+            <div class="form-row"><label>推理强度</label>
+              <select id="apiReasoning">
+                <option value="disabled">disabled · 不思考</option>
+                <option value="high">high · 深度思考</option>
+                <option value="max">max · 深深深度思考</option>
+              </select>
+            </div>
+            <div class="row gap8 align-center">
+              <button class="btn small primary-soft" id="apiSave">保存 API 配置</button>
+              <button class="btn small ghost" id="apiTest">测试连接</button>
+              <span id="apiTestResult" class="test-result"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>工作目录</h3><span class="hint">AI 的默认工作区，也是变更比对的基线目录</span></div>
+            <div class="path-box"><span id="setWorkdir">未选择</span><div class="row gap6"><button class="btn small primary-soft" id="setChooseDir">更改目录</button><button class="btn small ghost" id="setOpenDir">打开</button></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>自动化与安全</h3><span class="hint">逐条审批更安全，自动执行更省心</span></div>
+            <div class="toggle-row"><div><b>允许自动执行</b><span>AI 生成的 PowerShell 直接运行，不再弹窗询问</span></div><label class="switch-wrap"><input type="checkbox" id="setAutoExec"><span class="switch"></span></label></div>
+            <div class="toggle-row"><div><b>发送前清理 PowerShell</b><span>每次发送前结束残留的 powershell / pwsh 进程（与旧版一致）</span></div><label class="switch-wrap"><input type="checkbox" id="setAutoKill"><span class="switch"></span></label></div>
+            <div class="toggle-row"><div><b>随机延迟发送</b><span>自动回传工具结果前等待随机秒数，降低高频请求风控</span></div><label class="switch-wrap"><input type="checkbox" id="setDelayEnabled"><span class="switch"></span></label></div>
+            <div class="form-row inline"><label>延迟范围（秒）</label><div class="row gap8 align-center"><input type="number" id="setDelayMin" min="0" max="600" class="num"><span>~</span><input type="number" id="setDelayMax" min="0" max="600" class="num"></div></div>
+            <div class="toggle-row"><div><b>每轮结束自动比对目录</b><span>自动生成新增 / 删除 / 修改清单与 HTML 差异报告</span></div><label class="switch-wrap"><input type="checkbox" id="setAutoDiff"><span class="switch"></span></label></div>
+            <div class="toggle-row"><div><b>显示 PowerShell 窗口</b><span>开启后可见命令执行窗口，关闭则后台静默执行</span></div><label class="switch-wrap"><input type="checkbox" id="setShowConsole"><span class="switch"></span></label></div>
+            <div class="toggle-row"><div><b>回车直接发送</b><span>关闭时使用 Ctrl+Enter 发送、Enter 换行</span></div><label class="switch-wrap"><input type="checkbox" id="setEnterSend"><span class="switch"></span></label></div>
+            <div class="form-row inline"><label>自动附加提示词间隔（轮）</label><input type="number" id="setAppendEvery" min="1" max="20" class="num"></div>
+            <div class="form-row inline"><label>等待回复超时（秒）</label><input type="number" id="setReplyTimeout" min="30" max="1800" class="num"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>系统提示词</h3><span class="hint">决定 AI 如何理解工具语法与工作方式</span></div>
+            <div class="prompt-preview" id="promptPreview"></div>
+            <div class="row gap8 align-center" style="margin-top:12px">
+              <button class="btn small primary-soft" id="promptEdit">编辑提示词</button>
+              <span class="hint" id="promptState">使用内置默认提示词</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>外观</h3></div>
+            <div class="form-row"><label>主题</label><div class="segmented small" id="themeSeg"><button data-theme="dark">🌙 深色</button><button data-theme="light">☀ 浅色</button></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>浏览器与高级</h3><span class="hint">留空则自动查找 Chrome / Edge</span></div>
+            <div class="form-row"><label>浏览器路径</label><div class="row gap8"><input type="text" id="setBrowserPath" placeholder="自动检测"><button class="btn small ghost" id="setBrowserBrowse">浏览…</button></div></div>
+            <div class="form-row inline"><label>CDP 调试端口</label><input type="number" id="setPort" min="1024" max="65535" class="num"></div>
+            <div class="row gap8 align-center" style="margin-top:6px"><button class="btn small primary-soft" id="advSave">保存高级设置</button><span class="hint" id="browserDetected"></span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>数据与关于</h3></div>
+            <div class="about-grid">
+              <div><span>版本</span><b id="aboutVersion">v2.0.0</b></div>
+              <div><span>数据目录</span><b class="mono" id="aboutData">-</b></div>
+              <div><span>权限</span><b id="aboutAdmin">-</b></div>
+              <div><span>项目地址</span><b><button class="link-btn" id="aboutGithub">YaoGaoChaoLe/EAgent</button></b></div>
+            </div>
+            <div class="row gap8 wrap" style="margin-top:12px">
+              <button class="btn small ghost" id="openDataDir">打开数据目录</button>
+              <button class="btn small ghost" id="openLogDir">打开日志目录</button>
+              <button class="btn small ghost" id="btnElevate">以管理员身份重启</button>
+              <button class="btn small danger-soft" id="btnResetAll">重置全部数据</button>
+              <button class="btn small ghost" id="btnQuit">退出程序</button>
+            </div>
+            <p class="muted small" style="margin:12px 0 0">EAgent Next 是基于开源项目 EAgent 的界面与功能升级版：保留原有工具协议与提示词，重写了界面、浏览器驱动与任务编排。使用网页版请合理设置延迟，遵守平台规则。</p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 弹窗容器 -->
+<div id="modalRoot"></div>
+<!-- Toast -->
+<div id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
