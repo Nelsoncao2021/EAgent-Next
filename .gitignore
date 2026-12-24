@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# PyInstaller build artifacts
+dist/
+build/EAgentNext/
+build/*.log
+*.spec.bak
+
+# Local runtime data (created at runtime under %LOCALAPPDATA%\EAgentNext)
+runtime.json
+config.json
+
+# Screenshots / temporary captures
+build/shots/
+build/*.png
+*.png.tmp
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Release staging (not part of source)
+_release/

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DeepSeek Mock</title>
+<style>
+body{font-family:Segoe UI,Microsoft YaHei;background:#f7f7fb;margin:0;padding:20px}
+#messages{max-width:760px;margin:0 auto 140px}
+.msg{margin:10px 0;padding:10px 14px;border-radius:10px;white-space:pre-wrap}
+.user{background:#dbeafe}
+.ds-assistant-message-main-content{background:#fff;border:1px solid #e5e7eb}
+#composer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:14px;display:flex;gap:10px;justify-content:center}
+textarea{width:640px;height:56px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font-size:14px}
+div[role=button]{width:40px;height:40px;border-radius:50%;background:#4d6bfe;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="messages"></div>
+<div id="composer">
+  <textarea placeholder="给 DeepSeek 发送消息"></textarea>
+  <div role="button" class="ds-button--primary ds-button--circle" aria-label="发送" id="sendBtn"><svg width="20" height="20" viewBox="0 0 20 20"><path id="sendPath" d="M8.3125 0.980206L17 9.5L8.3125 18.0198V12.5H3V6.5H8.3125V0.980206Z" fill="white"/></svg></div>
+</div>
+<input type="file" id="fileInput" multiple style="display:none">
+<script>
+var ta = document.querySelector('textarea');
+var box = document.getElementById('messages');
+var btnPath = document.getElementById('sendPath');
+var busy = false;
+var ARROW = 'M8.3125 0.980206L17 9.5L8.3125 18.0198V12.5H3V6.5H8.3125V0.980206Z';
+var STOP = 'M2 4.88C2 3.68009 3.06 2.62 4.28 2.62H15.72C16.94 2.62 18 3.68009 18 4.88V15.12C18 16.3199 16.94 17.38 15.72 17.38H4.28C3.06 17.38 2 16.3199 2 15.12V4.88Z';
+
+function makeReply(text) {
+  if (text.indexOf('现在开始根据这提示词') === 0) {
+    return '好的，我先执行一条 PowerShell 命令确认环境。\n```EAgent\n# EAgent_ps_识别头_完全保留本行注释\n# 操作：测试输出\nWrite-Output \'MOCK_OK\'\n# EAgent_ps_识别尾_完全保留本行注释\n```';
+  }
+  if (text.trim() === 'MOCK_OK') {
+    return '✅ 任务完成：PowerShell 返回 `MOCK_OK`。\n\n- 工具调用链路正常\n- 自动回传结果正常\n\n```powershell\nWrite-Output \'MOCK_OK\'\n```';
+  }
+  if (text.indexOf('停下') >= 0) return '好的，已停止操作，等待你的进一步指示。';
+  return '收到消息：' + text.slice(0, 40) + '\n\n（Mock 回复）';
+}
+
+function send() {
+  var text = ta.value;
+  if (!text.trim() || busy) return;
+  busy = true;
+  btnPath.setAttribute('d', STOP);
+  ta.value = '';
+  var u = document.createElement('div');
+  u.className = 'msg user';
+  u.textContent = text;
+  var uWrap = document.createElement('div');
+  uWrap.className = 'msg-wrap-user';
+  uWrap.innerHTML = '<div class="user"><div class="fbb737a4">' + text.replace(/</g, '&lt;') + '</div></div>';
+  box.appendChild(uWrap);
+  var reply = makeReply(text);
+  var a = document.createElement('div');
+  a.className = 'ds-assistant-message-main-content msg';
+  box.appendChild(a);
+  var i = 0;
+  var timer = setInterval(function () {
+    i += 3;
+    a.textContent = reply.slice(0, i);
+    window.scrollTo(0, document.body.scrollHeight);
+    if (i >= reply.length) {
+      clearInterval(timer);
+      a.textContent = reply;
+      busy = false;
+      btnPath.setAttribute('d', ARROW);
+    }
+  }, 30);
+}
+
+ta.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+document.getElementById('sendBtn').addEventListener('click', function () { send(); });
+</script>
+</body>
+</html>
