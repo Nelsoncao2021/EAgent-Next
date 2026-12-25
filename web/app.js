@@ -499,6 +499,121 @@
     };
   }
 
+  /* ------------------------------------------------------------ DSH link (free token bridge) */
+  async function loadDshLinkStatus() {
+    try {
+      const r = await py('dsh_link_status');
+      renderDshLinkBox(r);
+    } catch (e) { /* ignore */ }
+  }
+
+  function renderDshLinkBox(r) {
+    const box = $('#dshLinkBox');
+    if (!box || !r) return;
+    const d = r.dsh || {}, b = r.bridge || {};
+    const rows = [];
+    if (d.available) {
+      rows.push('<div><b style="color:var(--green)">● 已检测到 DeepSeek Harness</b> <span class="hint">' + esc(d.version || '') +
+        ' · 联动使用 headless profile' + (r.can_run_headless ? '' : '（未找到，无法命令行联动）') + '</span></div>');
+    } else {
+      rows.push('<div><b style="color:var(--amber)">● 未检测到本机 DeepSeek Harness</b> <span class="hint">安装 DSH 后即可联动</span></div>');
+    }
+    rows.push(b.running
+      ? '<div><b style="color:var(--green)">● 免费模型桥运行中</b> <span class="hint">' + esc(b.base_url || '') +
+        ' · 平台：' + esc(b.platform || '') + ' · 已调用 ' + (b.calls || 0) + ' 次</span></div>'
+      : '<div><b class="hint">○ 免费模型桥未启动</b></div>');
+    rows.push('<div class="hint">网页模型平台：' + esc(r.platform || (S.cfg && S.cfg.platform) || 'DeepSeek') +
+      ' · 登录状态：' + (r.login_ok ? '<b style="color:var(--green)">已登录</b>' : '<b style="color:var(--amber)">未登录</b>') +
+      ' · ' + (r.browser_running ? '调试浏览器运行中' : '调试浏览器未启动') + '</div>');
+    if (r.busy) rows.push('<div style="color:var(--accent)">⏳ DSH 正在执行任务…</div>');
+    box.innerHTML = rows.join('');
+  }
+
+  function renderDshSteps(steps, state) {
+    const box = $('#dshLinkSteps');
+    if (!box) return;
+    box.style.display = 'block';
+    const items = (steps || []).map((s) => {
+      const mark = s.ok ? '✓' : '✗';
+      const color = s.ok ? 'var(--green)' : 'var(--red)';
+      return '<div><b style="color:' + color + '">' + mark + '</b> ' + esc(s.name) +
+        (s.detail ? ' <span class="hint">' + esc(s.detail) + '</span>' : '') + '</div>';
+    }).join('');
+    let head = '';
+    if (state === 'running') head = '<div style="color:var(--accent)">⏳ 正在联动 DSH…</div>';
+    else if (state === 'ok') head = '<div><b style="color:var(--green)">✓ 联动成功：DSH 免费 Token 链路已打通</b></div>';
+    else if (state === 'fail') head = '<div><b style="color:var(--red)">✗ 联动未完成</b></div>';
+    box.className = 'probe-box' + (state === 'ok' ? ' ok' : (state === 'fail' ? ' bad' : ''));
+    box.innerHTML = head + items;
+  }
+
+  function bindDshLink() {
+    const st = $('#dshBridgeStart');
+    if (!st) return;
+    const one = $('#dshOneClick');
+    if (one) one.addEventListener('click', async () => {
+      S.dshSteps = [];
+      renderDshSteps([], 'running');
+      const r = await py('dsh_one_click_link');
+      if (!r || !r.ok) {
+        renderDshSteps([{ name: '启动联动', ok: false, detail: (r && r.error) || '启动失败' }], 'fail');
+        toast((r && r.error) || '联动启动失败', 'error');
+      }
+    });
+    st.addEventListener('click', async () => {
+      toast('正在启动免费模型桥…', 'info');
+      const r = await py('dsh_bridge_start');
+      renderDshLinkBox(r && r.status);
+      toast(r && r.ok ? r.message : ((r && r.message) || '启动失败'), r && r.ok ? 'ok' : 'error');
+    });
+    $('#dshBridgeStop').addEventListener('click', async () => {
+      const r = await py('dsh_bridge_stop');
+      renderDshLinkBox(r && r.status);
+      toast('已停止免费模型桥', 'info');
+    });
+    $('#dshLinkTest').addEventListener('click', async () => {
+      const box = $('#dshTestResult');
+      box.style.display = 'block'; box.className = 'probe-box'; box.textContent = '正在测试：启动桥接 → 驱动网页模型 → 调起 DSH headless…（首次约 10~30 秒）';
+      try {
+        const r = await py('dsh_bridge_test');
+        renderDshLinkBox(r && r.status);
+        box.className = 'probe-box ' + (r && r.ok ? 'ok' : 'bad');
+        box.textContent = r && r.ok
+          ? ('链路打通！DSH 通过免费网页模型回复：' + (r.stdout || '').slice(0, 200) + '（用时 ' + (r.elapsed || '?') + 's，模型 API 花费 0）')
+          : ('未打通：' + ((r && (r.error || r.stderr)) || '未知原因') + '。若提示未登录，请先点「打开调试浏览器（登录模型）」登录网页版。');
+      } catch (e) {
+        box.className = 'probe-box bad'; box.textContent = '测试失败: ' + e.message;
+      }
+    });
+    $('#dshOpenBrowser').addEventListener('click', () => { launchBrowser(); });
+    const runBtn = $('#marketRunDshBtn');
+    if (runBtn) runBtn.addEventListener('click', openDshRunDialog);
+    loadDshLinkStatus();
+  }
+
+  function openDshRunDialog() {
+    const root = $('#modalRoot');
+    root.innerHTML = '<div class="modal-mask"><div class="modal">' +
+      '<div class="modal-head"><div class="mi info">◈</div><div><h3>交给 DeepSeek Harness 执行（免费 Token）</h3>' +
+      '<p>DSH 将用 EAgent Next 的免费网页模型思考，并可用 DSH 已装插件与工具</p></div></div>' +
+      '<div class="modal-body"><textarea id="dshTaskText" rows="5" style="width:100%" placeholder="例如：用浏览器插件查一下今天的天气，整理成表格"></textarea></div>' +
+      '<div class="modal-foot"><button class="btn ghost" id="dshRunCancel">取消</button>' +
+      '<button class="btn primary" id="dshRunGo">开始执行</button></div></div></div>';
+    $('#dshRunCancel').onclick = closeModal;
+    $('#dshRunGo').onclick = async () => {
+      const task = $('#dshTaskText').value.trim();
+      if (!task) return toast('请输入任务内容', 'warn');
+      const r = await py('dsh_run_task', task);
+      if (r && r.ok) {
+        closeModal(); go('chat');
+        toast('已交给 DSH 执行（免费网页模型），结果稍后显示在对话里', 'ok');
+        setTimeout(loadDshLinkStatus, 1000);
+      } else {
+        toast((r && r.error) || '启动失败', 'error');
+      }
+    };
+  }
+
   function bindSites() {
     const root = $('#siteList');
     if (!root) return;
@@ -829,8 +944,9 @@
       try {
         const dshR = await py('market_dsh_status');
         S.mdsh = (dshR && dshR.dsh) || { available: false };
+        S.mcliProfiles = (dshR && dshR.cli_profiles) || [];
         S.mdshPkgs = (dshR && dshR.installed && dshR.installed.packages) || [];
-        if (!S.mprofile && S.mdsh.default_profile) S.mprofile = S.mdsh.default_profile;
+        S.mprofile = (dshR && dshR.cli_profile) || S.mprofile || 'web';
         renderMarketDshBar();
       } catch (e) { S.mdsh = { available: false }; renderMarketDshBar(); }
       const catR = await py('market_categories');
@@ -859,16 +975,21 @@
       bar.innerHTML = '<span class="hint">未检测到本机 DeepSeek Harness (DSH)：可用「装成技能」「复制 DSH 命令」「交给 AI 安装」三种方式。</span>';
       return;
     }
-    const profs = d.profiles || [];
-    const opts = (profs.length ? profs : [S.mprofile || 'web']).map((p) =>
+    const profs = S.mcliProfiles && S.mcliProfiles.length ? S.mcliProfiles : ['web'];
+    if (!profs.includes(S.mprofile)) S.mprofile = profs[0];
+    const opts = profs.map((p) =>
       '<option value="' + esc(p) + '"' + (p === S.mprofile ? ' selected' : '') + '>' + esc(p) + '</option>').join('');
     bar.innerHTML =
       '<span class="market-dsh-ok">● 已检测到本机 DSH ' + esc(d.version || '') + '</span>' +
       '<span class="hint">安装目标 profile</span>' +
       '<select id="marketProfile" class="mini-select">' + opts + '</select>' +
-      '<span class="hint">已装 ' + (S.mdshPkgs || []).length + ' 个插件 · 可直接点「装到 DSH」原生安装</span>';
+      '<span class="hint">已装 ' + (S.mdshPkgs || []).length + ' 个插件 · 可直接点「装到 DSH」原生安装</span>' +
+      '<span class="hint" title="desktop profile 由 DeepSeek Harness 桌面端独占管理，命令行无法写入">（desktop 由桌面端管理，CLI 安装到 ' + esc(S.mprofile) + '）</span>';
     const sel = $('#marketProfile');
-    if (sel) sel.addEventListener('change', (e) => { S.mprofile = e.target.value; });
+    if (sel) sel.addEventListener('change', (e) => {
+      S.mprofile = e.target.value;
+      try { py('set_config', { dsh_profile: S.mprofile }); } catch (err) { /* ignore */ }
+    });
   }
 
   function renderMarketCategories() {
@@ -1142,6 +1263,15 @@
         case 'log': appendLogs(data); break;
         case 'skills': renderSkills(data.skills); break;
         case 'sites_changed': S.sites = data.sites; applyConfig(); break;
+        case 'dsh_task_done': loadDshLinkStatus(); break;
+        case 'dsh_link_step':
+          S.dshSteps = (S.dshSteps || []).concat([{ name: data.name, ok: data.ok, detail: data.detail }]);
+          renderDshSteps(S.dshSteps, 'running');
+          break;
+        case 'dsh_link_done':
+          renderDshSteps((data && data.steps) || S.dshSteps || [], data && data.ok ? 'ok' : 'fail');
+          if (data && data.status) renderDshLinkBox(data.status);
+          break;
         case 'shutdown': showShutdown(); break;
       }
     } catch (e) { console.error('event error', event, e); }
@@ -1182,7 +1312,7 @@
     else if (page === 'market') { $('#pageSub').textContent = 'DeepSeek Harness 社区插件目录'; loadMarket(); }
     else if (page === 'changes') { $('#pageSub').textContent = S.cfg.workdir || '未选择工作目录'; refreshDiff(false); }
     else if (page === 'logs') { $('#pageSub').textContent = '实时输出'; const v = $('#logView'); v.scrollTop = v.scrollHeight; }
-    else if (page === 'settings') { $('#pageSub').textContent = '引擎 · 提示词 · 自动化 · 数据'; }
+    else if (page === 'settings') { $('#pageSub').textContent = '引擎 · 提示词 · 自动化 · 数据'; loadDshLinkStatus(); }
   }
 
   async function refreshDiff(reset) {
@@ -1365,6 +1495,12 @@
     $('#obCheck').addEventListener('click', async () => { await diagnose(); toast('已重新检测连接状态', 'info'); });
     $('#obStartNew').addEventListener('click', () => startSession('new'));
     $('#obStartContinue').addEventListener('click', () => startSession('continue'));
+    const obDsh = $('#obDshLink');
+    if (obDsh) obDsh.addEventListener('click', async () => {
+      go('settings');
+      const one = $('#dshOneClick');
+      if (one) one.click();
+    });
     // status card
     $('#statusCard').addEventListener('click', async () => { const d = await py('diagnose'); S.diag = d; applyDiagnose(); toast(d.detail || '已重新检测', d.connected ? 'ok' : 'warn'); });
     // composer
@@ -1430,6 +1566,7 @@
     // settings
     bindSettings();
     bindMarket();
+    bindDshLink();
     $('#setChooseDir').addEventListener('click', chooseDir);
     $('#setOpenDir').addEventListener('click', () => { if (S.cfg.workdir) py('open_path', S.cfg.workdir); else toast('请先选择工作目录', 'warn'); });
     $('#promptEdit').addEventListener('click', openPromptEditor);

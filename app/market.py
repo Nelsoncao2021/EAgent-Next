@@ -630,7 +630,7 @@ def install_dsh(plugin_id, profile=None, config=None):
     pkg = _npm_package(plugin_id, raw)
     if not pkg:
         return {"ok": False, "error": "该插件未声明 npm 包名，无法用 DSH 直接安装；请点「交给 AI 安装」"}
-    prof = (profile or dsh["default_profile"] or "web").strip()
+    prof = _cli_profile(profile, config).strip()
     item = _normalize(raw) if raw else {"id": plugin_id, "name": plugin_id, "owner": "", "npm": pkg}
     log.info("调用 DSH 安装插件: dsh plugin --profile %s add %s" % (prof, pkg))
     try:
@@ -655,7 +655,7 @@ def uninstall_dsh(plugin_id, profile=None, config=None):
     pkg = _npm_package(plugin_id)
     if not pkg:
         return {"ok": False, "error": "该插件未声明 npm 包名"}
-    prof = (profile or dsh["default_profile"] or "web").strip()
+    prof = _cli_profile(profile, config).strip()
     try:
         code, out = _run_dsh(config, ["plugin", "--profile", prof, "remove", pkg], timeout=180)
     except Exception as exc:  # noqa: BLE001
@@ -671,7 +671,7 @@ def dsh_installed(profile=None, config=None):
     dsh = detect_dsh(config)
     if not dsh["available"]:
         return {"ok": False, "error": "未检测到本机 DeepSeek Harness", "packages": []}
-    prof = (profile or dsh["default_profile"] or "web").strip()
+    prof = _cli_profile(profile, config).strip()
     try:
         code, out = _run_dsh(config, ["plugin", "--profile", prof, "list", "--depth=0"], timeout=90)
     except Exception as exc:  # noqa: BLE001
@@ -683,3 +683,32 @@ def dsh_installed(profile=None, config=None):
             token = m.group(0).strip()
             pkgs.add(token.rsplit("@", 1)[0])
     return {"ok": code == 0, "profile": prof, "packages": sorted(pkgs), "raw": out[-4000:]}
+
+
+def installable_profiles(config=None):
+    """Profiles that accept ``dsh plugin add`` from the CLI.
+
+    The Electron-managed ``desktop`` profile is excluded: DSH rejects CLI access to it.
+    ``web`` is a shipped template that DSH creates on first use, so it is always a valid
+    target even when the directory does not exist yet.
+    """
+    dsh = detect_dsh(config)
+    profs = [p for p in (dsh.get("profiles") or []) if p != "desktop"]
+    if "web" not in profs:
+        profs.insert(0, "web")
+    return profs
+
+
+def _cli_profile(profile, config=None):
+    """Pick the profile used for plugin install/uninstall/list."""
+    profs = installable_profiles(config)
+    if profile and profile != "desktop":
+        return profile
+    if "web" in profs:
+        return "web"
+    if "headless" in profs:
+        return "headless"
+    if profs:
+        return profs[0]
+    dsh = detect_dsh(config)
+    return dsh.get("default_profile") or "web"

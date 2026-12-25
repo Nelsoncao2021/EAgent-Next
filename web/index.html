@@ -144,7 +144,7 @@
               <div class="feat"><i>⚡</i><b>原生 CDP 直连</b><span>常驻 WebSocket 连接，回复实时流式呈现，不再每步启动脚本。</span></div>
               <div class="feat"><i>🛡</i><b>命令逐条审批</b><span>AI 生成的 PowerShell 先审后跑，也可一键切换自动执行。</span></div>
               <div class="feat"><i>🧩</i><b>26 个内置技能</b><span>开箱即用的技能包，AI 会自动检索并按需调用。</span></div>
-              <div class="feat"><i>📊</i><b>变更可视化</b><span>每轮结束自动比对工作目录，生成 HTML 差异报告。</span></div>
+              <div class="feat"><i>🔗</i><b>联动 DeepSeek Harness</b><span>一键让 DSH 通过免费网页模型运行，零 API Key。</span><button class="btn tiny primary-soft" id="obDshLink">一键联动</button></div>
             </div>
           </div>
 
@@ -253,8 +253,9 @@
             <h2>DSH 插件市场 <span class="count-pill" id="marketCount">…</span></h2>
             <p class="muted">对接 DeepSeek Harness 社区目录（awesome-dsh-plugin）。检测到本机 DSH 时可直接「装到 DSH」原生安装；含 <code>SKILL.md</code> 的插件也可装成 EAgent Next 技能立即生效。</p>
           </div>
-          <div class="row gap8">
+          <div class="row gap8 wrap">
             <button class="btn small ghost" id="marketRefresh">刷新目录</button>
+            <button class="btn small ghost" id="marketRunDshBtn">交给 DSH 执行</button>
             <button class="btn small primary-soft" id="marketInstalledBtn">已安装</button>
           </div>
         </div>
@@ -357,6 +358,26 @@
               <button class="btn small primary-soft" id="siteAddBtn">+ 添加自定义平台</button>
               <span class="hint">自定义平台支持填写网址与 CSS 选择器，接入任意网页聊天模型</span>
             </div>
+          </div>
+
+          <div class="card" id="cardDshLink">
+            <div class="card-head"><h3>DeepSeek Harness 联动（免费 Token）</h3><span class="hint">让 DSH 通过本机免费网页模型运行，无需 API Key</span></div>
+            <div class="dsh-link-box" id="dshLinkBox">
+              <div class="hint">正在检测本机 DeepSeek Harness…</div>
+            </div>
+            <div class="row gap8 wrap" style="margin-top:12px">
+              <button class="btn small primary" id="dshOneClick" title="自动完成：检测 DSH → 启动免费桥 → 测试 DSH headless 调用免费模型">⚡ 一键联动 DSH</button>
+              <button class="btn small ghost" id="dshBridgeStart">启动免费模型桥</button>
+              <button class="btn small ghost" id="dshBridgeStop">停止桥</button>
+              <button class="btn small ghost" id="dshLinkTest">测试免费链路</button>
+              <button class="btn small ghost" id="dshOpenBrowser">打开调试浏览器（登录模型）</button>
+            </div>
+            <div class="probe-box" id="dshLinkSteps" style="display:none"></div>
+            <p class="muted small" style="margin:10px 0 0;line-height:1.6">
+              原理：在本地 127.0.0.1 启动一个 OpenAI 兼容桥接，把 DSH 的模型请求转发给 EAgent Next 的免费网页模型（当前平台见「引擎模式」），通过临时 <code>--patch</code> 注入 DSH 的 headless profile，不改动你的 DSH 配置文件。
+              前提：先在调试浏览器里登录所选网页模型（如 DeepSeek 网页版）。点「⚡ 一键联动 DSH」会自动检测并测试整条链路。
+            </p>
+            <div class="probe-box" id="dshTestResult" style="display:none"></div>
           </div>
 
           <div class="card" id="cardApi">

@@ -119,11 +119,15 @@ market._run_dsh = lambda cfg, args, timeout=420: (0, "Packages: +1\n+ dsh-progre
 try:
     r = market.install_dsh("buaaflyaway/dsh-progress-nudge", config={})
     print("install_dsh:", r["ok"], r["package"], r["profile"])
-    assert r["ok"] and r["package"] == "dsh-progress-nudge" and r["profile"] == "desktop"
+    # desktop is Electron-managed and rejected by the CLI -> falls back to a CLI profile
+    assert r["ok"] and r["package"] == "dsh-progress-nudge" and r["profile"] == "web"
     u = market.uninstall_dsh("buaaflyaway/dsh-progress-nudge", config={})
     assert u["ok"] and u["package"] == "dsh-progress-nudge"
     lst = market.dsh_installed(config={})
     assert lst["ok"] and isinstance(lst["packages"], list)
+    # desktop must never be offered as a CLI target
+    assert "desktop" not in market.installable_profiles(config={})
+    assert market._cli_profile("desktop", config={}) != "desktop"
     # tarball URL candidates include default branch + HEAD
     urls = market._tarball_urls("owner/repo", {"tarball": "https://github.com/owner/repo/releases/download/v1/x.tgz"})
     assert len(urls) >= 3 and urls[0].endswith(".tgz")

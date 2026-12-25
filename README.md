@@ -84,11 +84,19 @@
 
 ### 3.5 DSH 插件市场（双通道安装）
 - 侧边栏新增「插件市场」，对接 DeepSeek Harness 社区目录 `awesome-dsh-plugin.com/plugins.json`（约 17,000+ 插件，23 个分类），支持关键词搜索、分类筛选、按下载量 / Star / 收录时间 / 名称排序、分页浏览，目录本地缓存（6 小时刷新，离线自动回退缓存）。
-- **通道一：装到 DSH（原生安装，推荐）**：自动检测本机安装的 DeepSeek Harness（`dsh` CLI 与其 profile），直接在市场卡片或详情弹窗点「装到 DSH」即调用 `dsh plugin --profile <profile> add <包名>` 真正把插件装进 DSH，并显示安装日志、支持「从 DSH 卸载」。可在市场顶部切换目标 profile，或在设置中指定 `dsh_exe` / `dsh_home` / `dsh_profile`。
+- **通道一：装到 DSH（原生安装，推荐）**：自动检测本机安装的 DeepSeek Harness（`dsh` CLI 与其 profile），直接在市场卡片或详情弹窗点「装到 DSH」即调用 `dsh plugin --profile <profile> add <包名>` 真正把插件装进 DSH，并显示安装日志、支持「从 DSH 卸载」。`desktop` profile 由 DeepSeek Harness 桌面端独占管理、命令行无法写入，因此安装目标自动选择 CLI 可用的 `web`（或 `headless`）profile；可在市场顶部切换，或在设置中指定 `dsh_exe` / `dsh_home` / `dsh_profile`。
 - **通道二：装成技能**：仓库含 `SKILL.md` 的插件可一键下载并安装为 EAgent Next 技能（写入 `%LOCALAPPDATA%\EAgentNext\SKILL`，立即出现在「技能包」页供 AI 使用），支持卸载与「已安装」视图；下载做主机白名单、大小与文件数限制、路径穿越防护，并支持 release tarball 与默认分支探测。
 - **兜底方式**：不含 `SKILL.md` 的原生插件若未检测到本机 DSH，仍可一键复制 `dsh plugin --profile web add <包名>` 命令，或点「交给 AI 安装」把插件仓库与安装命令发给 AI，由其读取 README 并按原版工具协议、经审批后安装到 DSH。
 
-### 3.6 稳定性与体验
+### 3.6 与 DeepSeek Harness 联动（免费 Token 调用）
+- **⚡ 一键联动 DSH（推荐）**：设置页「DeepSeek Harness 联动（免费 Token）」卡片点击 **「⚡ 一键联动 DSH」**，自动完成三步并实时显示进度：① 检测本机 DSH 与网页模型登录状态 → ② 启动本地免费模型桥 → ③ 调起 `dsh --profile headless` 测试任务，验证 DSH 确实能通过免费网页模型拿到回复（实测约 8~10 秒，零 API 花费）。引导页也有「一键联动」入口。
+- **本地免费模型桥**：EAgent Next 在 `127.0.0.1` 启动一个 OpenAI 兼容接口（`/v1/chat/completions`，支持流式与工具调用转换，带随机 Bearer 鉴权），后端由 CDP 驱动**免费网页聊天模型**（当前所选平台）来回答。
+- **DSH 零成本调用模型**：通过 `dsh --profile headless --patch <临时文件>` 注入 `llm-pi-ai` 的 OpenAI 兼容 provider 与 `agent-default-model`，让 DSH 的模型请求走本地免费网页桥，**不消耗任何付费 API token**。全程使用临时 `--patch` 叠加层，**不修改**用户的 `cordis.patch.yml` 等 DSH 配置文件。注意：`desktop` profile 由 DeepSeek Harness 桌面端独占管理，命令行无法启动，因此联动固定使用 CLI 可用的 `headless` profile。
+- **在 EAgent Next 中调用 DSH**：插件市场页「交给 DSH 执行」可把任务交给 DSH headless 执行（DSH 可使用其已装插件与工具），结果自动回到 EAgent Next 对话流。
+- 设置页卡片还提供：启动/停止免费模型桥、**测试免费链路**、打开调试浏览器登录模型；并显示 DSH 版本、headless 可用性、桥接地址、网页模型登录状态。
+- 前提：本机安装 DeepSeek Harness，且在 EAgent Next 调试浏览器中登录所选网页模型（如 DeepSeek 网页版）。桥接每次请求开启干净网页会话并串行执行，避免上下文污染。
+
+### 3.7 稳定性与体验
 - 修复旧版「急停」后状态残留的问题：停止会同时取消延迟倒计时、终止 PowerShell 进程树、点击网页停止按钮、关闭审批等待。
 - 自动重试逻辑保留（空回复 / 失败最多重试 3 次），重试原因与次数在界面可见。
 - 应用退出清理：关闭界面窗口后后端自动退出（心跳 + SSE 检测），关闭调试浏览器、清理 PowerShell、保存配置；退出过程约 12 秒，不会残留后台进程。
@@ -178,7 +186,9 @@ python -m venv .venv
 | `build/test_exe_window.py` | exe 正常窗口模式启动、截图、关闭窗口后自动退出 | 通过 |
 | `build/test_sites.py` | 多平台站点注册表、覆盖与自定义合并、站点管理接口、引擎分派、生成 JS 语法、前端接线 | 通过 |
 | `build/test_multisite_e2e.py` | 通用原生引擎在 ChatGPT 风格页面（contenteditable + 按钮发送）上的完整工具循环、流式、停止、新对话 | 通过 |
-| `build/test_market.py` | DSH 插件目录加载与缓存、分类/搜索/排序/分页、安装命令与 AI 引导、SKILL.md 安装与卸载、路径穿越防护、前端接线 | 通过 |
+| `build/test_market.py` | DSH 插件目录加载与缓存、分类/搜索/排序/分页、安装命令与 AI 引导、SKILL.md 安装与卸载、路径穿越防护、DSH 原生安装检测、前端接线 | 通过 |
+| `build/test_dsh_link_mock.py` | 全链路：DSH headless → 本地免费模型桥 → CDP 网页驱动 → 流式回复 → DSH 多轮工具调用循环 | 通过 |
+| `build/test_dsh_api.py` | DSH 联动 API 接口、一键联动（步骤事件 / 成功失败路径）、桥接 HTTP 与鉴权、并发/空任务保护 | 通过 |
 
 测试截图见 `build/shots/` 与 `build/exe_window_shot.png`。
 

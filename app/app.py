@@ -6,7 +6,7 @@ import threading
 import time
 import webbrowser
 
-from . import dialogs, market, paths, prompts, sites, skills, winutil
+from . import dialogs, dsh_link, llm_bridge, market, paths, prompts, sites, skills, winutil
 from .agent import Agent
 from .cdp import BrowserManager
 from .config import Config
@@ -20,6 +20,9 @@ class Api:
         self._history = History()
         self._bm = BrowserManager(self._config)
         self._agent = Agent(self._config, self.emit, self._history, self._bm)
+        self._bridge = llm_bridge.LLMBridge(self._bm, self._config.all)
+        self._dsh_link = dsh_link.DshLink()
+        self._dsh_busy = False
         self._hub = hub
         self._on_quit = on_quit
         self._log_buf = []
@@ -431,8 +434,11 @@ class Api:
         return market.installed()
 
     def market_dsh_status(self, force=False):
-        return {"ok": True, "dsh": market.detect_dsh(self._config.all(), force=bool(force)),
-                "installed": market.dsh_installed(config=self._config.all())}
+        dsh = market.detect_dsh(self._config.all(), force=bool(force))
+        prof = market._cli_profile(None, self._config.all())
+        return {"ok": True, "dsh": dsh, "cli_profile": prof,
+                "cli_profiles": market.installable_profiles(self._config.all()),
+                "installed": market.dsh_installed(profile=prof, config=self._config.all())}
 
     def market_install_dsh(self, plugin_id, profile=None):
         res = market.install_dsh(plugin_id, profile or None, self._config.all())
@@ -465,6 +471,154 @@ class Api:
 
     def market_ai_prompt(self, plugin_id):
         return market.ai_install_prompt(plugin_id)
+
+    # ------------------------------------------------------------------ DSH link (free model bridge)
+    def dsh_link_status(self):
+        st = self._dsh_link.status(self._bridge, self._config.all())
+        st["busy"] = self._dsh_busy
+        st["browser_running"] = self._bm.is_running()
+        st["platform"] = self._config.get("platform") or "DeepSeek"
+        st["login_ok"] = self._dsh_login_ok()
+        return st
+
+    def _dsh_login_ok(self):
+        """Check (best effort) whether the configured web platform is logged in."""
+        try:
+            from .web_engine import create_web_engine
+            eng = create_web_engine(self._config.all(), self._bm)
+            info = eng.diagnose() or {}
+            return bool(info.get("has_input"))
+        except Exception:
+            return False
+
+    def dsh_one_click_link(self):
+        """One-click link: ensure browser + free bridge, then verify DSH headless end-to-end.
+
+        The long-running steps run in a background thread so the UI stays responsive; results
+        are pushed through the ``dsh_link_done`` event.
+        """
+        if self._dsh_busy:
+            return {"ok": False, "error": "已有 DSH 任务正在执行，请稍候"}
+        st = self.dsh_link_status()
+        d = st.get("dsh") or {}
+        if not d.get("available"):
+            return {"ok": False, "error": "未检测到本机 DeepSeek Harness (DSH)，请先安装 DeepSeek Harness 桌面版"}
+        if not st.get("can_run_headless"):
+            return {"ok": False, "error": "当前 DSH 未提供 headless profile，无法通过命令行联动"}
+        self._dsh_busy = True
+
+        def worker():
+            res = {"ok": False, "steps": []}
+
+            def step(name, ok, detail=""):
+                res["steps"].append({"name": name, "ok": bool(ok), "detail": detail})
+                self.emit("dsh_link_step", {"name": name, "ok": bool(ok), "detail": detail})
+                log.info("[DSH 联动] %s: %s %s" % (name, "OK" if ok else "FAIL", detail))
+
+            try:
+                # 1. browser + web platform login
+                if not self._bm.is_running():
+                    self._agent.launch_browser()
+                login_ok = self._dsh_login_ok()
+                step("检查网页模型登录", login_ok, "已就绪" if login_ok else "未登录，请先在调试浏览器登录")
+                if not login_ok:
+                    res["error"] = "网页模型未登录：请点「打开调试浏览器」登录 %s 网页版后重试" % (
+                        self._config.get("platform") or "DeepSeek")
+                    res["need_login"] = True
+                    return
+                # 2. bridge
+                if not self._bridge.running:
+                    ok, msg = self._bridge.start(0)
+                    if not ok:
+                        res["error"] = "免费模型桥接启动失败: %s" % msg
+                        step("启动免费模型桥", False, str(msg))
+                        return
+                step("启动免费模型桥", True, self._bridge.base_url())
+                # 3. end-to-end DSH headless task
+                r = self._dsh_link.run("请只回复两个字：成功", self._bridge, self._config.all(),
+                                       timeout=180, approval_policy="never")
+                if not r.get("ok"):
+                    res["error"] = r.get("error") or r.get("stderr") or "DSH 测试任务失败"
+                    step("DSH headless 调用免费模型", False, str(res["error"])[:200])
+                    return
+                step("DSH headless 调用免费模型", True, (r.get("stdout") or "")[:80])
+                res["ok"] = True
+                res["stdout"] = r.get("stdout") or ""
+                res["elapsed"] = r.get("elapsed")
+                res["model"] = self._bridge.model_id()
+            except Exception as exc:  # noqa: BLE001
+                res["error"] = str(exc)
+            finally:
+                self._dsh_busy = False
+                res["status"] = self.dsh_link_status()
+                self.emit("dsh_link_done", res)
+                self.emit("toast", {"kind": "ok" if res.get("ok") else "error",
+                                   "text": "DSH 联动成功：免费 Token 链路已打通" if res.get("ok")
+                                   else ("DSH 联动失败：" + str(res.get("error", ""))[:80])})
+
+        threading.Thread(target=worker, daemon=True).start()
+        return {"ok": True, "started": True}
+
+    def dsh_bridge_start(self):
+        ok, msg = self._bridge.start(0)
+        return {"ok": ok, "message": msg if ok else "桥接启动失败: %s" % msg,
+                "status": self.dsh_link_status()}
+
+    def dsh_bridge_stop(self):
+        self._bridge.stop()
+        return {"ok": True, "status": self.dsh_link_status()}
+
+    def dsh_bridge_test(self):
+        """Run a short headless task on DSH through the free web bridge to verify the link."""
+        if not self._bridge.running:
+            ok, _ = self._bridge.start(0)
+            if not ok:
+                return {"ok": False, "error": "免费模型桥接启动失败"}
+        res = self._dsh_link.run("请只回复两个字：成功", self._bridge, self._config.all(), timeout=180)
+        res["status"] = self.dsh_link_status()
+        return res
+
+    def dsh_run_task(self, task, approval_policy="never"):
+        """Hand a task to DSH headless running on EAgent Next's free web model. Async, results pushed to chat."""
+        task = (task or "").strip()
+        if not task:
+            return {"ok": False, "error": "任务内容不能为空"}
+        if self._dsh_busy:
+            return {"ok": False, "error": "已有 DSH 任务正在执行，请稍候"}
+        if not self._bridge.running:
+            ok, msg = self._bridge.start(0)
+            if not ok:
+                return {"ok": False, "error": "免费模型桥接启动失败: %s" % msg}
+        self._dsh_busy = True
+
+        def worker():
+            try:
+                res = self._dsh_link.run(task, self._bridge, self._config.all(), timeout=300,
+                                         approval_policy=approval_policy)
+            except Exception as exc:  # noqa: BLE001
+                res = {"ok": False, "error": str(exc)}
+            self._dsh_busy = False
+            out_text = (res.get("stdout") or "").strip() or (res.get("error") or "DSH 未返回内容")
+            content = "**DSH 执行结果**（模型：%s · 耗时 %ss · 免费网页 token）\n\n%s" % (
+                self._bridge.model_id(), res.get("elapsed", "?"), out_text)
+            try:
+                sess = self._agent.session
+                if sess is None:
+                    self._agent.start_session("new")
+                    sess = self._agent.session
+                if sess is not None:
+                    m = self._history.add_message(sess, "assistant", content,
+                                                  dsh={"task": task, "ok": res.get("ok"), "elapsed": res.get("elapsed")})
+                    self.emit("message", {"message": m})
+                    self._history.save(sess)
+            except Exception as exc:  # noqa: BLE001
+                log.warn("写入会话失败: %s" % exc)
+            self.emit("toast", {"kind": "ok" if res.get("ok") else "error",
+                               "text": "DSH 任务完成" if res.get("ok") else ("DSH 任务失败：" + str(res.get("error", ""))[:60])})
+            self.emit("dsh_task_done", {"ok": res.get("ok"), "status": self.dsh_link_status()})
+
+        threading.Thread(target=worker, daemon=True).start()
+        return {"ok": True, "started": True}
 
     # ------------------------------------------------------------------ diff
     def refresh_diff(self, reset=False):
@@ -539,6 +693,10 @@ class Api:
         try:
             if self._config.get("auto_kill_ps"):
                 self._agent.tool.kill_powershell()
+        except Exception:
+            pass
+        try:
+            self._bridge.stop()
         except Exception:
             pass
         try:

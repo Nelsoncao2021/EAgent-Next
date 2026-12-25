@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DeepSeek Bridge Mock</title>
+<style>
+body{font-family:Segoe UI,Microsoft YaHei;margin:0;padding:20px;background:#f7f7fb}
+.msg{margin:10px 0;padding:10px 14px;border-radius:10px;white-space:pre-wrap}
+.ds-assistant-message-main-content{background:#fff;border:1px solid #e5e7eb}
+#composer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:14px;display:flex;gap:10px;justify-content:center}
+textarea{width:640px;height:56px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="messages"></div>
+<div id="composer">
+  <textarea placeholder="mock input"></textarea>
+  <button id="sendBtn" type="button">Send</button>
+</div>
+<script>
+var ta = document.querySelector('textarea');
+var box = document.getElementById('messages');
+var busy = false;
+
+function makeReply(text) {
+  if (text.indexOf('【工具返回结果】') >= 0) {
+    return '已执行工具并得到结果：BRIDGE_FINAL_ANSWER 完成。';
+  }
+  if (text.indexOf('可用工具定义') >= 0 && (text.indexOf('执行') >= 0 || text.indexOf('BRIDGE') >= 0)) {
+    return '好的，我先调用命令工具。\n```tool_call\n{"name":"bash","arguments":{"command":"echo BRIDGE_FREE_TOKEN_RAN"}}\n```';
+  }
+  return '免费网页模型桥接回复：BRIDGE_FREE_TOKEN_REPLY_OK';
+}
+
+function send() {
+  var text = ta.value;
+  if (!text.trim() || busy) return;
+  busy = true;
+  ta.value = '';
+  var u = document.createElement('div');
+  u.className = 'msg user';
+  u.textContent = text.slice(0, 200);
+  box.appendChild(u);
+  var a = document.createElement('div');
+  a.className = 'ds-assistant-message-main-content msg';
+  box.appendChild(a);
+  var reply = makeReply(text), i = 0;
+  var timer = setInterval(function () {
+    i += 4;
+    a.textContent = reply.slice(0, i);
+    if (i >= reply.length) {
+      clearInterval(timer);
+      a.textContent = reply;
+      busy = false;
+    }
+  }, 30);
+}
+
+ta.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+document.getElementById('sendBtn').addEventListener('click', send);
+</script>
+</body>
+</html>
